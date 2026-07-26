@@ -1,0 +1,13 @@
+# Entorno virtual de Python
+.venv/
+
+# Datos geoespaciales originales pesados
+mapas/*.tif
+mapas/vector/*.geojson
+
+# Archivos temporales de Python
+__pycache__/
+*.pyc
+
+# Archivos de etapas anteriores del desarrollo
+desarrollo/
