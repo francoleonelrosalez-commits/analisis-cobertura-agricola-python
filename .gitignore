@@ -1,13 +1,32 @@
 # Entorno virtual de Python
 .venv/
 
-# Datos geoespaciales originales pesados
-mapas/*.tif
-mapas/vector/*.geojson
-
 # Archivos temporales de Python
 __pycache__/
 *.pyc
 
+# Configuración local de VS Code
+.vscode/
+
+# Datos geoespaciales originales pesados
+mapas/*.tif
+mapas/vector/*.geojson
+
+# Archivos auxiliares generados por QGIS/GDAL
+*.aux.xml
+
+# Datos Sentinel-2 locales
+Sentinel/
+
+# Rasters pesados generados en V2
+resultados/V2/rasters/
+
+# Archivos temporales de QGIS
+*.qgz~
+*.qgs~
+
 # Archivos de etapas anteriores del desarrollo
 desarrollo/
+
+# Rasters intermedios procesados
+mapas/Procesados/

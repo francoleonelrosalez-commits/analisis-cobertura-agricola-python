@@ -2,240 +2,417 @@
 
 ## Descripción
 
-Este proyecto desarrolla un flujo de análisis geoespacial en Python para estudiar la cobertura agrícola de una región seleccionada de la provincia de Buenos Aires, Argentina.
+Este proyecto desarrolla una herramienta reproducible de análisis geoespacial en Python para estudiar y comparar la cobertura agrícola de partidos de Argentina utilizando datos del **Mapa Nacional de Cultivos (MNC) del INTA** y límites administrativos del **Instituto Geográfico Nacional (IGN)**.
 
-El análisis integra información raster del Mapa Nacional de Cultivos del INTA con límites administrativos del Instituto Geográfico Nacional (IGN).
+El usuario puede seleccionar los partidos que desea analizar y el programa realiza el procesamiento geoespacial necesario para:
 
-A partir de una región de estudio definida mediante coordenadas geográficas, se realiza el recorte y reproyección de los datos, la integración de información raster y vectorial y el cálculo de superficies correspondientes a distintas coberturas agrícolas.
+- identificar las geometrías administrativas;
+- construir la zona de estudio;
+- recortar el raster de cultivos;
+- seleccionar automáticamente una proyección UTM adecuada;
+- reproyectar los datos a coordenadas métricas;
+- calcular superficies en hectáreas;
+- identificar las coberturas presentes;
+- comparar partidos;
+- generar tablas, gráficos y cartografía.
 
-La región analizada comprende sectores de los partidos de Rojas, Pergamino y Colón.
+El proyecto fue desarrollado como parte de un proceso de aprendizaje de **Python, GIS y teledetección**, aplicando estas herramientas a datos reales del territorio argentino.
+
+---
 
 ## Objetivo
 
-El objetivo del proyecto es desarrollar y documentar un flujo reproducible de análisis geoespacial utilizando Python y datos reales del territorio argentino.
+El objetivo es construir un flujo reutilizable de análisis territorial que permita estudiar y comparar la composición de la cobertura agrícola entre diferentes partidos.
 
-En particular, se busca:
+En particular, el proyecto permite:
 
-- definir una región de estudio mediante coordenadas geográficas;
+- seleccionar dinámicamente los partidos de interés;
 - integrar información raster y vectorial;
-- reproyectar los datos a un sistema de coordenadas métrico;
-- identificar las coberturas presentes dentro de la región;
+- seleccionar automáticamente una zona UTM según la ubicación de la región;
+- reproyectar datos geográficos a coordenadas métricas;
+- identificar las clases de cobertura presentes;
 - estimar superficies en hectáreas;
-- analizar la distribución de las coberturas por partido;
-- generar tablas y mapas como productos finales del análisis.
+- distinguir superficie agrícola, no agrícola y áreas sin datos;
+- calcular indicadores relativos a la superficie total y al área válida;
+- comparar coberturas en términos absolutos y porcentuales;
+- generar automáticamente archivos CSV, gráficos y mapas.
 
-## Región de estudio
-
-La Región de Estudio 001 fue definida mediante tres vértices expresados en coordenadas geográficas (longitud, latitud):
-
-- A: (-61.084417, -33.919444)
-- B: (-60.708500, -34.190694)
-- C: (-60.606278, -33.947222)
-
-La región intersecta sectores de tres partidos de la provincia de Buenos Aires:
-
-- Rojas
-- Pergamino
-- Colón
-
-La superficie de referencia calculada para el polígono es de aproximadamente **61.132,75 hectáreas**.
+---
 
 ## Fuentes de datos
 
 ### Mapa Nacional de Cultivos — INTA
 
-Se utiliza el Mapa Nacional de Cultivos correspondiente a la campaña de verano 2024 como fuente de información raster sobre las coberturas presentes en la región de estudio.
+Se utiliza el **Mapa Nacional de Cultivos correspondiente al verano 2024** como fuente raster de clasificación de coberturas.
 
-El raster original se encuentra en el sistema de coordenadas EPSG:4326.
+El raster original se encuentra en **EPSG:4326**, sistema de coordenadas geográficas basado en longitud y latitud.
+
+Las clases temáticas utilizadas por el programa se interpretan a partir del archivo de estilo QML asociado al producto.
 
 ### Límites administrativos — IGN
 
-Se utilizan datos vectoriales de departamentos y partidos publicados por el Instituto Geográfico Nacional (IGN).
+Se utiliza una capa vectorial de departamentos y partidos publicada por el **Instituto Geográfico Nacional (IGN)**.
 
-Estos datos permiten determinar qué partidos son intersectados por la región de estudio y realizar posteriormente el análisis de las coberturas agrícolas para cada uno de ellos.
+Esta información permite seleccionar las unidades administrativas de interés y utilizar sus geometrías completas como límites espaciales del análisis.
+
+---
+
+## Selección de la zona de estudio
+
+La zona de estudio se configura mediante una lista de partidos al comienzo del script.
+
+Por ejemplo:
+
+```python
+partidos_objetivo = [
+    "Partido de General Villegas",
+    "Partido de Pehuajó",
+    "Partido de Trenque Lauquen"
+]
+```
+
+El programa identifica estas unidades dentro de la capa administrativa del IGN y utiliza sus geometrías completas para construir la zona de análisis.
+
+Esto permite reutilizar el mismo flujo de procesamiento para diferentes regiones sin modificar la lógica principal del programa.
+
+---
 
 ## Metodología
 
-El procesamiento se realizó en Python integrando datos raster y vectoriales. El flujo de trabajo se dividió en las siguientes etapas.
+### 1. Selección de los partidos
 
-### 1. Definición de la región de estudio
+La capa administrativa del IGN se carga mediante GeoPandas.
 
-A partir de tres coordenadas geográficas se construyó un polígono utilizando Shapely. Este polígono define la Región de Estudio 001 y funciona como límite espacial para el resto del análisis.
+Los partidos definidos en `partidos_objetivo` son seleccionados utilizando su denominación administrativa.
 
-La región se definió inicialmente en EPSG:4326, sistema de coordenadas geográficas basado en latitud y longitud.
+A partir de sus geometrías se construye la zona completa de estudio.
 
-### 2. Identificación de los partidos
-
-Los límites administrativos del IGN se cargaron mediante GeoPandas.
-
-Se identificaron los partidos que intersectan la región de estudio y posteriormente se realizó una intersección espacial entre ambas geometrías.
-
-De esta manera se obtuvieron únicamente las porciones de Rojas, Pergamino y Colón contenidas dentro de la Región de Estudio 001.
-
-### 3. Recorte del raster
-
-El Mapa Nacional de Cultivos del INTA corresponde a un raster que cubre una región mucho mayor que la necesaria para este análisis.
-
-Mediante Rasterio se utilizó el polígono de estudio como máscara para recortar el raster y conservar únicamente los píxeles correspondientes a la Región de Estudio 001.
-
-### 4. Reproyección a coordenadas UTM
+### 2. Selección automática de la proyección UTM
 
 Los datos originales se encuentran en EPSG:4326, donde las coordenadas están expresadas en grados.
 
-Para realizar cálculos de superficie, el raster recortado y las geometrías vectoriales se reproyectaron a **EPSG:32720 (WGS 84 / UTM zona 20S)**.
+Para calcular superficies es necesario trabajar con coordenadas métricas.
 
-En este sistema las coordenadas se expresan en metros, lo que permite calcular dimensiones y superficies de manera adecuada para la región estudiada.
+El programa obtiene los límites geográficos de la zona seleccionada, calcula su centro aproximado y determina automáticamente la zona UTM correspondiente según su longitud y hemisferio.
 
-El raster reproyectado obtuvo una resolución aproximada de **26,19 × 26,19 metros por píxel**.
+Por ejemplo, para General Villegas, Pehuajó y Trenque Lauquen:
+
+```text
+Centro aproximado: -62.4110, -35.4736
+Zona UTM: 20
+CRS: EPSG:32720
+```
+
+De esta manera, la proyección utilizada se adapta automáticamente a la ubicación de la zona analizada.
+
+### 3. Recorte del raster
+
+El Mapa Nacional de Cultivos cubre una extensión mucho mayor que la región necesaria para cada análisis.
+
+Mediante Rasterio se utilizan las geometrías de los partidos seleccionados como máscara para recortar el raster y conservar la información correspondiente a la zona de estudio.
+
+### 4. Reproyección
+
+El raster recortado se reproyecta desde EPSG:4326 hacia la zona UTM seleccionada automáticamente.
+
+Esto permite trabajar con una resolución expresada en metros y calcular superficies.
 
 ### 5. Cálculo de superficie por píxel
 
-A partir de la resolución espacial del raster reproyectado se calculó la superficie correspondiente a cada píxel.
+A partir de la resolución espacial del raster reproyectado se calcula la superficie correspondiente a cada píxel:
 
-Con una resolución aproximada de 26,19 × 26,19 metros, cada píxel representa aproximadamente 686 m², equivalentes a 0,0686 hectáreas.
+```text
+superficie del píxel = resolución X × resolución Y
+```
 
-Esta relación permite convertir la cantidad de píxeles pertenecientes a cada clase de cobertura en una estimación de superficie expresada en hectáreas.
+La superficie obtenida en metros cuadrados se convierte posteriormente a hectáreas.
 
-### 6. Identificación de las coberturas
+De esta manera, la cantidad de píxeles pertenecientes a cada clase puede transformarse en una estimación de superficie.
 
-El Mapa Nacional de Cultivos almacena las coberturas mediante códigos numéricos asociados a distintas clases.
+### 6. Análisis por partido
 
-Dentro de la Región de Estudio 001 se identificaron principalmente las siguientes clases:
+Cada partido se utiliza como máscara sobre el raster reproyectado.
 
-- 10: Maíz
-- 11: Soja
-- 18: Sorgo
-- 22: No agrícola
-- 255: Sin datos
+Para cada unidad administrativa se calcula:
 
-Estos códigos fueron asociados a sus respectivos nombres para facilitar el procesamiento y la interpretación de los resultados.
+- cantidad de píxeles por clase;
+- superficie por cobertura;
+- superficie agrícola;
+- superficie total;
+- superficie válida;
+- porcentaje agrícola;
+- porcentaje agrícola sobre superficie válida;
+- participación de las principales coberturas.
 
-### 7. Análisis de coberturas por partido
+### 7. Validación de superficies
 
-Para analizar la distribución territorial de las coberturas, las geometrías correspondientes a Rojas, Pergamino y Colón fueron utilizadas como máscaras sobre el raster reproyectado.
+Como control interno, el programa compara:
 
-Para cada partido se contabilizó la cantidad de píxeles correspondiente a cada clase.
+1. la superficie total calculada directamente a partir de las geometrías de los partidos;
+2. la suma de las superficies individuales utilizadas posteriormente en el análisis.
 
-Posteriormente, la cantidad de píxeles fue multiplicada por la superficie estimada de cada píxel para obtener la superficie de cada cobertura en hectáreas.
+En las pruebas realizadas ambas mediciones coinciden, permitiendo comprobar la consistencia geométrica del procesamiento.
 
-Los valores correspondientes al fondo del raster y a píxeles sin datos fueron excluidos de las estadísticas de cobertura.
+---
 
-### 8. Organización de los resultados
+## Interpretación de las clases
 
-Los resultados obtenidos fueron organizados mediante Pandas.
+Las clases del raster se interpretan utilizando la información del archivo QML asociado al Mapa Nacional de Cultivos.
 
-Se generó una tabla detallada con las siguientes variables:
+| Código | Clase |
+|---:|---|
+| 10 | Maíz |
+| 11 | Soja |
+| 12 | Girasol |
+| 13 | Poroto |
+| 14 | Caña de azúcar |
+| 15 | Algodón |
+| 16 | Maní |
+| 17 | Arroz |
+| 18 | Sorgo |
+| 19 | Girasol-CV |
+| 21 | Barbecho |
+| 22 | No agrícola |
+| 26 | Papa |
+| 28 | Verdeo de Sorgo |
+| 30 | Tabaco |
+| 31 | Máscara |
+| 255 | Sin datos* |
 
-- partido;
-- tipo de cobertura;
-- cantidad de píxeles;
-- superficie estimada en hectáreas.
+El valor `255` es representado con transparencia total en el archivo QML. Dentro del análisis se utiliza la denominación `Sin datos` para diferenciarlo de las coberturas temáticas.
 
-A partir de esta información se construyeron tablas resumen para comparar la distribución de las coberturas entre los diferentes partidos y calcular su participación porcentual.
+Los códigos presentes en el raster que no poseen una interpretación definida en la tabla utilizada se conservan mediante una etiqueta genérica que mantiene su valor original.
 
-### 9. Validación de superficies
+Por ejemplo:
 
-Como control del procesamiento, la superficie de la Región de Estudio 001 fue calculada mediante dos procedimientos.
+```text
+Clase 20
+```
 
-El área obtenida directamente a partir del polígono original fue de **61.132,75 ha**.
+Esto permite conservar la información encontrada en el raster sin asignar una interpretación temática que no esté respaldada por los metadatos disponibles.
 
-Por otro lado, la suma de las superficies resultantes de la intersección de la región con los tres partidos fue de **61.142,14 ha**.
+---
 
-La diferencia entre ambos procedimientos fue de aproximadamente **9,4 ha**, equivalente a cerca del 0,02 % de la superficie total.
+## Definición de superficie agrícola
 
-Para los resultados generales del proyecto se adoptó como superficie de referencia el área calculada directamente a partir del polígono original de la Región de Estudio 001.
+El programa utiliza una lista explícita de clases consideradas agrícolas.
 
-### 10. Productos generados
+Esto evita asumir que cualquier clase diferente de `No agrícola` o `Sin datos` debe considerarse automáticamente superficie agrícola.
 
-El script genera automáticamente los siguientes productos:
+Entre las clases consideradas se encuentran:
 
-- `cultivos_por_partido.csv`: resultados detallados por partido y cobertura;
-- `resumen_por_partido.csv`: tabla comparativa de superficies y porcentajes;
-- `resumen_region_001.csv`: resumen general de la región estudiada;
-- `mapa_region_001.png`: mapa de cobertura agrícola con límites administrativos.
+- Maíz
+- Soja
+- Girasol
+- Poroto
+- Caña de azúcar
+- Algodón
+- Maní
+- Arroz
+- Sorgo
+- Girasol-CV
+- Barbecho
+- Papa
+- Verdeo de Sorgo
+- Tabaco
 
-Los archivos se almacenan en la carpeta `resultados/`.
+La inclusión de barbecho implica que el indicador debe interpretarse como una aproximación a **superficie de uso o cobertura agrícola**, y no estrictamente como superficie con un cultivo creciendo en el momento de observación.
 
-## Resultados
+---
 
-La Región de Estudio 001 posee una superficie de referencia de aproximadamente **61.132,75 ha** y comprende sectores de los partidos de Rojas, Pergamino y Colón.
+## Selección dinámica de clases
 
-A partir del procesamiento del Mapa Nacional de Cultivos se obtuvo la siguiente distribución general de coberturas:
+Las coberturas presentes pueden variar considerablemente entre regiones.
 
-| Cobertura | Superficie (ha) | Porcentaje de la región |
-|---|---:|---:|
-| Soja | 39.603,28 | 64,78 % |
-| No agrícola | 10.568,45 | 17,29 % |
-| Maíz | 10.354,89 | 16,94 % |
-| Sorgo | 56,73 | 0,09 % |
+Por esta razón, los gráficos y mapas no utilizan una lista fija de cultivos.
 
-La soja constituye la cobertura predominante dentro de la región analizada, representando aproximadamente dos tercios de su superficie.
+El programa identifica automáticamente las clases presentes y utiliza un umbral mínimo de superficie para decidir cuáles incluir en las visualizaciones.
 
-El maíz representa cerca del 17 % de la región, mientras que la superficie clasificada como no agrícola posee una participación similar. El sorgo presenta una presencia considerablemente menor dentro de la zona seleccionada.
+Esto permite que, por ejemplo, una región donde el maní tenga una presencia relevante lo incorpore automáticamente a los gráficos sin modificar el código.
 
-### Distribución por partido
+---
 
-El análisis también permitió estudiar las coberturas de forma independiente dentro de las porciones de cada partido que intersectan la Región de Estudio 001.
+## Productos generados
 
-#### Rojas
+El programa genera automáticamente:
 
-La porción correspondiente a Rojas presenta una marcada predominancia de soja, con aproximadamente **28.237,65 ha**, seguida por maíz con **7.959,46 ha**.
+- `cultivos_por_partido.csv`: superficie detallada por partido y cobertura;
+- `resumen_por_partido.csv`: indicadores comparativos por partido;
+- `resumen_zona_estudio.csv`: resumen agregado de la región;
+- `comparacion_cobertura_partidos.png`: comparación porcentual de coberturas;
+- `comparacion_superficie_partidos.png`: comparación de superficies absolutas;
+- `mapa_cobertura_partidos.png`: distribución espacial de las principales coberturas.
 
-#### Pergamino
+Los resultados se almacenan en la carpeta:
 
-En el sector correspondiente a Pergamino se estimaron aproximadamente **9.274,04 ha de soja** y **1.935,03 ha de maíz**.
+```text
+resultados_partidos/
+```
 
-#### Colón
+---
 
-En la porción correspondiente a Colón se estimaron aproximadamente **2.091,59 ha de soja** y **460,40 ha de maíz**.
+## Caso de prueba: oeste de Buenos Aires
 
-En los tres sectores analizados la soja aparece como la principal cobertura agrícola identificada.
+Como prueba de reutilización de la herramienta se analizaron:
+
+- General Villegas;
+- Pehuajó;
+- Trenque Lauquen.
+
+La superficie administrativa conjunta calculada fue de aproximadamente:
+
+**1.723.989 ha**
+
+La validación geométrica produjo:
+
+```text
+Área total de la zona de estudio: 1723989.17 ha
+Suma de las áreas por partido:    1723989.17 ha
+Diferencia:                       0.0 ha
+```
+
+### Principales resultados
+
+| Partido | Soja | Maíz | Girasol | No agrícola | Sin datos |
+|---|---:|---:|---:|---:|---:|
+| General Villegas | 34,39 % | 23,26 % | 1,37 % | 36,35 % | 3,22 % |
+| Pehuajó | 27,76 % | 20,45 % | 1,45 % | 40,49 % | 9,74 % |
+| Trenque Lauquen | 23,32 % | 27,33 % | 4,56 % | 32,56 % | 12,17 % |
+
+El análisis permite observar diferencias importantes en la composición territorial.
+
+General Villegas presenta una mayor participación relativa de soja y también una presencia detectable de maní.
+
+En Trenque Lauquen, el maíz supera porcentualmente a la soja y el girasol adquiere una participación considerablemente mayor que en otras regiones analizadas.
+
+Estos resultados muestran la utilidad de la herramienta para explorar cómo cambia la composición de las coberturas agrícolas entre distintas zonas productivas.
+
+Los porcentajes deben interpretarse dentro del contexto del producto utilizado y no representan por sí mismos aptitud agrícola permanente del territorio.
+
+---
+
+## Visualizaciones
+
+El programa genera dos tipos principales de gráficos comparativos.
+
+### Comparación porcentual
+
+Permite comparar la participación relativa de las principales coberturas dentro de cada partido.
+
+### Superficie absoluta
+
+Permite comparar las hectáreas correspondientes a cada cobertura.
+
+Esta segunda visualización es importante porque partidos con porcentajes similares pueden tener superficies absolutas muy diferentes.
 
 ### Mapa de cobertura
 
-El siguiente mapa representa la distribución espacial de las principales coberturas identificadas dentro de la Región de Estudio 001, junto con los límites de los sectores correspondientes a Rojas, Pergamino y Colón.
+El mapa representa espacialmente las principales clases detectadas y superpone los límites administrativos y nombres de los partidos.
 
-![Mapa de cobertura agrícola](resultados/mapa_region_001.png)
+Las clases utilizadas en el mapa y su leyenda se generan dinámicamente a partir de las coberturas presentes.
+
+![Mapa de cobertura agrícola](resultados_partidos/mapa_cobertura_partidos.png)
+
+---
 
 ## Tecnologías utilizadas
 
-El proyecto fue desarrollado en Python utilizando principalmente las siguientes bibliotecas:
+El proyecto fue desarrollado en Python utilizando principalmente:
 
-- **Rasterio:** lectura, recorte y reproyección de datos raster.
-- **GeoPandas:** procesamiento y análisis de información vectorial.
-- **Shapely:** creación y manipulación de geometrías.
-- **NumPy:** procesamiento de matrices y conteo de valores del raster.
-- **Pandas:** organización, resumen y exportación de resultados.
-- **Matplotlib:** generación del mapa final.
+- **Rasterio:** lectura, recorte, transformación y reproyección de raster;
+- **GeoPandas:** procesamiento de información vectorial;
+- **Shapely:** operaciones geométricas utilizadas indirectamente en el flujo geoespacial;
+- **NumPy:** procesamiento de matrices y conteo de píxeles;
+- **Pandas:** organización, análisis y exportación de resultados;
+- **Matplotlib:** generación de gráficos y cartografía.
 
-Los principales formatos geoespaciales utilizados fueron:
+### Formatos utilizados
 
-- GeoTIFF para la información raster;
-- GeoJSON para los límites administrativos;
-- CSV para la exportación de resultados tabulares.
+- **GeoTIFF:** información raster;
+- **GeoJSON:** límites administrativos;
+- **QML:** simbología e interpretación de clases;
+- **CSV:** resultados tabulares;
+- **PNG:** gráficos y mapas.
+
+---
+
+## Estructura básica del proyecto
+
+```text
+analisis-cobertura-agricola-python/
+│
+├── analisis_partidos.py
+├── README.md
+├── .gitignore
+│
+├── mapas/
+│   ├── MNC_verano-2024.tif
+│   └── vector/
+│       └── departamento.geojson
+│
+└── resultados_partidos/
+    ├── cultivos_por_partido.csv
+    ├── resumen_por_partido.csv
+    ├── resumen_zona_estudio.csv
+    ├── comparacion_cobertura_partidos.png
+    ├── comparacion_superficie_partidos.png
+    └── mapa_cobertura_partidos.png
+```
+
+Los archivos geoespaciales originales pueden no incluirse en el repositorio debido a su tamaño.
+
+---
 
 ## Limitaciones
 
-Este proyecto constituye una primera aproximación al análisis geoespacial de coberturas agrícolas mediante Python.
+El proyecto constituye una herramienta de análisis sobre una clasificación de coberturas previamente generada.
 
 Entre sus principales limitaciones se encuentran:
 
-- el análisis utiliza una clasificación de coberturas previamente generada por el INTA, por lo que no se realiza una clasificación propia a partir de imágenes satelitales;
-- se analiza una única región seleccionada manualmente;
-- se utiliza una única campaña del Mapa Nacional de Cultivos;
-- las superficies calculadas a partir del raster dependen de su resolución espacial y del proceso de reproyección;
-- los resultados representan únicamente las porciones de Rojas, Pergamino y Colón contenidas dentro de la región definida y no la totalidad de dichos partidos.
+- no se realiza todavía una clasificación propia a partir de imágenes satelitales;
+- los resultados dependen de la metodología y precisión del Mapa Nacional de Cultivos;
+- las superficies rasterizadas dependen de la resolución espacial y del proceso de reproyección;
+- pueden existir códigos presentes en el raster sin una interpretación temática definida en los metadatos utilizados;
+- la presencia de píxeles sin datos debe considerarse al comparar regiones;
+- los porcentajes de cobertura describen el producto y período analizado y no representan necesariamente la aptitud productiva permanente del suelo;
+- la selección automática de una única zona UTM funciona como aproximación para regiones contenidas espacialmente dentro de una zona adecuada; análisis de extensiones muy grandes pueden requerir otra estrategia de proyección.
+
+---
 
 ## Próximos pasos
 
-Como continuación del proyecto se plantea avanzar hacia el procesamiento directo de información de teledetección óptica.
+La siguiente etapa del proyecto apunta a incorporar la **dimensión temporal** al análisis.
 
-Entre las posibles líneas de trabajo se encuentran:
+Entre las líneas de trabajo previstas se encuentran:
 
+- comparación entre campañas agrícolas;
+- comparación entre mapas de invierno y verano;
+- detección de cambios de cobertura por partido;
+- análisis de rotaciones y evolución territorial;
 - incorporación de imágenes Sentinel-2;
-- cálculo y análisis de índices espectrales como NDVI;
-- comparación temporal de campañas agrícolas;
-- automatización de la selección de regiones de estudio;
-- incorporación de nuevas fuentes de información territorial;
-- desarrollo de métodos propios de análisis y clasificación de coberturas.
+- cálculo de índices espectrales como NDVI;
+- análisis de series temporales;
+- integración con Google Earth Engine;
+- exploración de métodos propios de clasificación de coberturas.
 
+La evolución buscada para el proyecto es avanzar desde el análisis de mapas de cobertura ya clasificados hacia el procesamiento e interpretación directa de información de teledetección óptica.
+
+---
+
+## Datos necesarios
+
+Para ejecutar el análisis se requieren:
+
+- Mapa Nacional de Cultivos del INTA;
+- capa vectorial de departamentos/partidos del IGN.
+
+Los archivos utilizados en el ejemplo deben ubicarse siguiendo aproximadamente esta estructura:
+
+```text
+mapas/
+├── MNC_verano-2024.tif
+└── vector/
+    └── departamento.geojson
+```
+
+Las rutas pueden modificarse desde la sección de configuración del script.
